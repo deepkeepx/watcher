@@ -1,0 +1,14 @@
+# 系统文件
+._*
+.DS_Store
+
+# 环境变量与日志
+.env
+*.log
+
+# 缓存
+.sass-cache/
+
+# 依赖与构建产物（dist 由 CI 的 npm run build 生成，无需进 git）
+node_modules/
+dist/

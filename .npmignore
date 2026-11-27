@@ -1,0 +1,10 @@
+src/
+build.js
+.github/
+.gitignore
+.npmignore
+package-lock.json
+test/
+examples/
+*.md
+!README*.md

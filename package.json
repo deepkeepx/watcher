@@ -1,0 +1,56 @@
+{
+    "name": "@deepkeepx/watcher",
+    "version": "1.0.0",
+    "description": "An out-of-the-box full-stack build and watch tool. Features multi-directory SCSS/JS compilation, deep code obfuscation, and a built-in smart hot-restart mechanism powered by nodemon, decoupling build and runtime processes.",
+    "keywords": [
+        "watcher",
+        "scss",
+        "sass",
+        "esbuild",
+        "obfuscator",
+        "build",
+        "chokidar",
+        "nodemon",
+        "hot-reload",
+        "fullstack"
+    ],
+    "homepage": "https://github.com/deepkeepx/watcher#readme",
+    "bugs": {
+        "url": "https://github.com/deepkeepx/watcher/issues"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/deepkeepx/watcher.git"
+    },
+    "license": "MIT",
+    "author": {
+        "name": "DeepkeepX",
+        "email": "deepkeepx@gmail.com",
+        "url": "https://github.com/deepkeepx"
+    },
+    "main": "./dist/cjs/index.js",
+    "module": "./dist/esm/index.js",
+    "exports": {
+        ".": {
+            "require": "./dist/cjs/index.js",
+            "import": "./dist/esm/index.js"
+        }
+    },
+    "files": [
+        "dist"
+    ],
+    "scripts": {
+        "build": "node build.js",
+        "prepublishOnly": "npm run build"
+    },
+    "dependencies": {
+        "chokidar": "^4.0.1",
+        "esbuild": "^0.24.0",
+        "javascript-obfuscator": "^4.1.1",
+        "nodemon": "^3.1.7",
+        "sass": "^1.80.6"
+    },
+    "engines": {
+        "node": ">=20.6.0"
+    }
+}
