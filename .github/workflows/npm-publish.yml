@@ -19,9 +19,9 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'  # 使用 Node 20 LTS，兼容绝大多数现代项目
+          node-version: '20'
           registry-url: 'https://registry.npmjs.org'
-          cache: 'npm'        # 开启 npm 缓存，加速安装
+          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
@@ -29,24 +29,14 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Validate & sync version
+      - name: Sync version with tag
         run: |
           PKG_VERSION=$(node -p "require('./package.json').version")
           TAG_VERSION="${GITHUB_REF#refs/tags/v}"
 
-          # ① 拒绝所有 0.0.0 占位版本（含 0.0.0-stage / 0.0.0-dev 等带后缀的）
-          case "$PKG_VERSION" in
-            0.0.0*)
-              echo "❌ package.json version is a placeholder ($PKG_VERSION) — set a real version before publishing."
-              echo "💡 Tip: Use a real version like 1.0.0 (with tag v1.0.0), not 0.0.0 / 0.0.0-stage."
-              exit 1
-              ;;
-          esac
-
-          # ② 如果 tag 与 package.json 版本不一致，自动同步（避免 npm 报错）
+          # tag 与 package.json 不一致时，临时同步（仅影响本次 publish，不提交回 git）
           if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
-            echo "⚠️  Version mismatch: package.json=$PKG_VERSION, tag=$TAG_VERSION"
-            echo "🔧 Syncing package.json to tag version..."
+            echo "🔧 Syncing package.json ($PKG_VERSION -> $TAG_VERSION)..."
             npm version "$TAG_VERSION" --no-git-tag-version --allow-same-version
           fi
 
