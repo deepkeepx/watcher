@@ -68,9 +68,12 @@ function getOutPath(srcFile, watchDirs, outDir, ext) {
 }
 
 /**
- * 递归收集多个目录下指定扩展名的文件（排除 .min 产物）
+ * 收集多个目录下指定扩展名的文件（排除 .min 产物）
+ * @param {string[]} dirs - 目录数组
+ * @param {string} ext - 扩展名
+ * @param {boolean} [buildDirRecursive=true] - 是否递归子目录
  */
-function collectFiles(dirs, ext) {
+function collectFiles(dirs, ext, buildDirRecursive = true) {
     const result = [];
     if (!Array.isArray(dirs)) dirs = [dirs];
 
@@ -81,7 +84,7 @@ function collectFiles(dirs, ext) {
             for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
                 const full = path.join(d, entry.name);
                 if (entry.isDirectory()) {
-                    walk(full);
+                    if (buildDirRecursive) walk(full); // �� 根据参数决定是否递归
                 } else if (entry.isFile() && full.endsWith(ext) && !full.endsWith('.min' + ext)) {
                     result.push(full);
                 }

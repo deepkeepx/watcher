@@ -16,7 +16,7 @@ const OBFUSCATOR_OPTIONS = {
 };
 
 function js(config = {}) {
-    let { watchDir, buildDir, outDir, obfuscate = true, compress = true, once = false } = config;
+    let { watchDir, buildDir, outDir, obfuscate = true, compress = true, once = false, buildDirMerge = false, buildDirRecursive = true, globalName } = config;
 
     if (!Array.isArray(watchDir)) watchDir = watchDir ? [watchDir] : [];
     if (!buildDir) buildDir = watchDir;
@@ -31,6 +31,9 @@ function js(config = {}) {
         logger.error('❌ [js] 配置缺少 watchDir / buildDir / outDir');
         return { close() {} };
     }
+
+    // 👇 核心：决定输出路径的基准目录
+    const pathBaseDirs = buildDirMerge ? buildDir : watchDir;
 
     let esbuild, Obfuscator = null;
     try { esbuild = require('esbuild'); } catch {
@@ -65,7 +68,7 @@ function js(config = {}) {
 
             if (needAll) {
                 logger.info('\n🔁 依赖变化，全量重建 JS 入口...');
-                for (const f of collectFiles(buildDir, '.js')) await build(f);
+                for (const f of collectFiles(buildDir, '.js', buildDirRecursive)) await build(f);
             } else {
                 for (const f of files) await build(f);
             }
@@ -75,8 +78,14 @@ function js(config = {}) {
     async function build(file) {
         if (!file || !fs.existsSync(file)) return false;
         const abs = path.resolve(file);
-        const outPath = getOutPath(abs, watchDir, outDir, '.min.js');
+        const outPath = getOutPath(abs, pathBaseDirs, outDir, '.min.js');
         ensureDir(path.dirname(outPath));
+
+        // 👇 动态解析 globalName：支持 字符串 / 函数 / 不传(undefined)
+        //    - 不传        -> 不挂载全局变量（纯 IIFE，适合 ES Module 引入场景）
+        //    - 字符串      -> 所有入口共用该名字（适合单入口，如 'dkx'）
+        //    - 函数(file)  -> 按入口文件返回不同名字（适合多入口，互不覆盖）
+        const gName = typeof globalName === 'function' ? globalName(abs) : globalName;
 
         const start = Date.now();
         try {
@@ -84,6 +93,8 @@ function js(config = {}) {
                 bundle: true, write: false, format: 'iife', platform: 'browser',
                 target: ['es2015'], minify: compress, sourcemap: false,
                 legalComments: 'none', logLevel: 'silent', entryPoints: [abs],
+                // 只有真正传了非空名字才注入 globalName，避免污染 window
+                ...(gName ? { globalName: gName } : {}),
             });
 
             let code = result.outputFiles[0].text;
@@ -106,10 +117,11 @@ function js(config = {}) {
     }
 
     async function buildAll() {
-		printBanner();
+        printBanner();
         ensureDir(outDir);
-        const entries = collectFiles(buildDir, '.js');
+        const entries = collectFiles(buildDir, '.js', buildDirRecursive);
         logger.info(`\n📦 JS: ${entries.length} 个入口文件`);
+        // 遍历顺序 = buildDir 数组顺序，保证后者覆盖前者
         for (const f of entries) await build(f);
     }
 
@@ -132,7 +144,7 @@ function js(config = {}) {
 
             if (event === 'unlink') {
                 if (isBuild) {
-                    const out = getOutPath(abs, watchDir, outDir, '.min.js');
+                    const out = getOutPath(abs, pathBaseDirs, outDir, '.min.js');
                     fs.rm(out, { force: true });
                     logger.warn(`🗑 删除: ${path.relative(process.cwd(), out)}`);
                 } else {

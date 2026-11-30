@@ -8,14 +8,15 @@ const node = require('./node');
 const logger = require('../utils/logger');
 
 function watcher(config = {}) {
-	
-    const { scss: scssConfig, js: jsConfig, node: nodeConfig, obfuscate, compress, once } = config;
+    const { scss: scssConfig, js: jsConfig, node: nodeConfig, obfuscate, compress, once, buildDirMerge, buildDirRecursive, globalName } = config;
     const controllers = [];
 
     if (scssConfig) {
         controllers.push(scss({
             ...scssConfig,
             compress: scssConfig.compress ?? compress ?? true,
+            buildDirMerge: scssConfig.buildDirMerge ?? buildDirMerge ?? false,
+            buildDirRecursive: scssConfig.buildDirRecursive ?? buildDirRecursive ?? true,
             once: scssConfig.once ?? once ?? false,
         }));
     }
@@ -25,6 +26,10 @@ function watcher(config = {}) {
             ...jsConfig,
             obfuscate: jsConfig.obfuscate ?? obfuscate ?? true,
             compress: jsConfig.compress ?? compress ?? true,
+            buildDirMerge: jsConfig.buildDirMerge ?? buildDirMerge ?? false,
+            buildDirRecursive: jsConfig.buildDirRecursive ?? buildDirRecursive ?? true,
+            // 👇 globalName 只对 js 有意义，顶层作为默认，子配置可覆盖；不传即 undefined（不挂载）
+            globalName: jsConfig.globalName ?? globalName,
             once: jsConfig.once ?? once ?? false,
         }));
     }

@@ -1,6 +1,6 @@
 {
     "name": "@deepkeepx/watcher",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "An out-of-the-box full-stack build and watch tool. Features multi-directory SCSS/JS compilation, deep code obfuscation, and a built-in smart hot-restart mechanism powered by nodemon, decoupling build and runtime processes.",
     "keywords": [
         "watcher",

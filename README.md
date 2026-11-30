@@ -14,9 +14,10 @@
 - **📂 Multi-Directory Flexible Watching**: `watchDir` and `buildDir` fully support arrays, easily handling complex project directory structures with automatic relative path mapping to a unified `outDir`.
 - **🎨 Smart SCSS Compilation**: Prioritizes Dart Sass JS API for lightning-fast compilation, with automatic fallback to global CLI, outputting files with `.min.css` suffix by default.
 - **⚡ Lightning-Fast Frontend JS Bundling**: Millisecond-level IIFE bundling powered by esbuild, with built-in `javascript-obfuscator` providing enterprise-grade deep code obfuscation.
+- **🌐 Smart Global Exposure**: Optional `globalName` parameter with automatic ES Module cleanup (`default` / `__esModule` stripping) and `Object.freeze` protection, supporting both string and function-based naming.
 - **🔄 Node Service Hot-Restart**: Pure nodemon wrapper supporting full passthrough of `execMap`, `watch`, `ignore`, and other configurations, achieving perfect decoupling between source compilation and service restart.
 - **📦 Truly Out-of-the-Box**: All core dependencies (esbuild, sass, chokidar, nodemon, javascript-obfuscator) are bundled. Users only need `npm install` with zero additional configuration.
-- **🎛️ Fine-Grained Control**: Independent control over `compress` (minification) and `obfuscate` (obfuscation), with native support for flexible modes like `--once` (single build) and `--no-server` (disable service).
+- **🎛️ Fine-Grained Control**: Independent control over `compress` (minification), `obfuscate` (obfuscation), `buildDirMerge` (output flattening), `buildDirRecursive` (directory traversal), with native support for flexible modes like `--once` (single build) and `--no-server` (disable service).
 
 ---
 
@@ -30,7 +31,7 @@ npm install @deepkeepx/watcher --save-dev
 
 ## 🚀 Quick Start
 
-Below is a typical full-stack project `build/watch.js` configuration example, perfectly suited for daily development and CI/CD scenarios:
+Below is a comprehensive `build/watch.js` configuration example. It demonstrates multi-directory merging, recursive scanning, and global variable exposure, perfectly suited for modern full-stack projects:
 
 ```javascript
 const path = require('path');
@@ -44,10 +45,13 @@ const NO_SERVER = process.argv.includes('--no-server');
 const watcherConfig = {
     // 1. SCSS Compilation Configuration
     scss: {
-        watchDir: [path.join(ROOT, 'scss')],          // Root directories to watch (supports arrays)
-        buildDir: [path.join(ROOT, 'scss/views')],    // Actual entry directories to compile (supports arrays)
-        outDir: path.join(ROOT, 'dist/static/css'),   // Unified output directory, automatically preserving relative path structure
-        compress: true,                               // Enable CSS compression
+        watchDir: [path.join(ROOT, 'scss')],          
+        // 👇 Multi-directory example: compile both views and views_dev
+        buildDir: [path.join(ROOT, 'scss/views'), path.join(ROOT, 'scss/views_dev')],    
+        outDir: path.join(ROOT, 'dist/static/css'),   
+        compress: true,                               
+        buildDirMerge: true,      // 👈 NEW: Flatten output directory (remove views/views_dev layers, later entries override earlier ones for same-named files)
+        buildDirRecursive: true,  // 👈 NEW: Recursively scan subdirectories (set false to only compile root-level files)
         once: ONCE_ARG
     },
     // 2. Frontend JS Bundling Configuration
@@ -55,8 +59,11 @@ const watcherConfig = {
         watchDir: [path.join(ROOT, 'script')],
         buildDir: [path.join(ROOT, 'script/views')],
         outDir: path.join(ROOT, 'dist/static/js'),
-        obfuscate: true,                              // Enable code obfuscation
-        compress: true,                               // Enable JS compression (esbuild minify)
+        obfuscate: true,                              
+        compress: true,                               
+        buildDirMerge: false,     // 👈 NEW: Flatten output directory (set true to remove buildDir layers)
+        buildDirRecursive: true,  // 👈 NEW: Recursively scan subdirectories
+        globalName: 'dkx',        // 👈 NEW: Mount to window.dkx (auto-cleans ES Module wrappers, merges exports, and applies Object.freeze)
         once: ONCE_ARG
     }
 };
@@ -75,11 +82,11 @@ if (!ONCE_ARG && !NO_SERVER) {
     const watchPaths = rawPaths.filter(p => fs.existsSync(p));
 
     watcherConfig.node = {
-        watchDir: watchPaths,                         // Directories/files nodemon should watch
-        watchFileExt: 'js,json,env',                  // File extensions to watch
-        ignoreDir: ['node_modules'],                  // Directories to ignore
-        entryFile: path.join(ROOT, 'app.js'),         // Script to start after build completes
-        execMap: { js: 'node --env-file=.env' }       // Custom startup command (perfect .env support)
+        watchDir: watchPaths,                         
+        watchFileExt: 'js,json,env',                  
+        ignoreDir: ['node_modules'],                  
+        entryFile: path.join(ROOT, 'app.js'),         
+        execMap: { js: 'node --env-file=.env' }       
     };
 }
 
@@ -102,6 +109,8 @@ process.on('SIGTERM', () => { ctrl.close(); process.exit(0); });
 | `buildDir` | `string[]` | `watchDir` | **Required**. Array of actual entry directories to compile. |
 | `outDir` | `string` | — | **Required**. Unified output directory. Output files default to `.min.css` suffix. |
 | `compress` | `boolean` | `true` | Whether to enable CSS compression. |
+| `buildDirMerge` | `boolean` | `false` | When `true`, output path is calculated relative to `buildDir` (flattened, removing `buildDir` directory names). When `false`, output path is calculated relative to `watchDir` (preserving `buildDir` directory structure like `views/`, `views_dev/`). |
+| `buildDirRecursive` | `boolean` | `true` | Whether to recursively scan subdirectories within `buildDir`. When `false`, only files directly inside `buildDir` are compiled. |
 | `once` | `boolean` | `false` | When `true`, only executes one build without starting watchers. |
 
 ### `dkx.js(config) → { close() }`
@@ -113,6 +122,9 @@ process.on('SIGTERM', () => { ctrl.close(); process.exit(0); });
 | `outDir` | `string` | — | **Required**. Unified output directory. Output files default to `.min.js` suffix. |
 | `obfuscate`| `boolean` | `true` | Whether to use `javascript-obfuscator` for deep code obfuscation. |
 | `compress` | `boolean` | `true` | Whether to enable esbuild's `minify` compression. |
+| `buildDirMerge` | `boolean` | `false` | When `true`, output path is calculated relative to `buildDir` (flattened). When `false`, output path is calculated relative to `watchDir` (preserving structure). |
+| `buildDirRecursive` | `boolean` | `true` | Whether to recursively scan subdirectories within `buildDir`. When `false`, only files directly inside `buildDir` are bundled. |
+| `globalName` | `string \| function \| undefined` | `undefined` | When set, the bundled output is mounted to `window[globalName]`. Supports string (single name for all entries) or function `(file) => name` (dynamic per-entry naming). Automatically strips ES Module wrappers (`default`, `__esModule`), merges named exports, and applies `Object.freeze`. When `undefined`, no global variable is exposed (pure IIFE). |
 | `once` | `boolean` | `false` | When `true`, only executes one build without starting watchers. |
 
 ### `dkx.node(config) → { close() }`
@@ -130,7 +142,63 @@ process.on('SIGTERM', () => { ctrl.close(); process.exit(0); });
 
 ### `dkx.watcher(config) → { close() }`
 
-Combines and schedules the above modules. Top-level `obfuscate`, `compress`, and `once` serve as global defaults, which can be overridden by individual sub-module configurations.
+Combines and schedules the above modules. Top-level `obfuscate`, `compress`, `once`, `buildDirMerge`, `buildDirRecursive`, and `globalName` serve as global defaults, which can be overridden by individual sub-module configurations.
+
+---
+
+## 🌐 Global Exposure (`globalName`)
+
+When building frontend JS for browser usage via `<script>` tags, you can expose the bundle as a global variable using the `globalName` parameter.
+
+### Usage 1: String (single entry or shared name)
+
+```javascript
+dkx.js({
+    watchDir: [path.join(ROOT, 'script')],
+    buildDir: [path.join(ROOT, 'script/views')],
+    outDir: path.join(ROOT, 'dist/static/js'),
+    globalName: 'dkx',  // 👈 Mounts to window.dkx
+});
+```
+
+HTML usage:
+```html
+<script src="../dist/static/js/views/index.min.js"></script>
+<script>
+    dkx.toast.show('Hello World!');
+</script>
+```
+
+### Usage 2: Function (multi-entry, per-file naming)
+
+```javascript
+const NAME_MAP = {
+    'index.js': 'dkx',
+    'home.js':  'home',
+    'admin.js': 'admin',
+};
+
+dkx.js({
+    // ...
+    globalName: (file) => NAME_MAP[path.basename(file)] || path.basename(file, '.js'),
+});
+```
+
+This prevents name collisions when multiple entry files are bundled.
+
+### Usage 3: Undefined (default, no global exposure)
+
+When `globalName` is not set, the output is a pure IIFE with no `window` pollution—ideal for ES Module imports or when no global variable is needed.
+
+### Automatic ES Module Cleanup
+
+Regardless of how your source code exports (`export default`, `export { ... }`, or both), the built-in footer script automatically:
+1. Extracts the `default` export object.
+2. Merges named exports into it.
+3. Removes ES Module markers (`__esModule`, `default`).
+4. Applies `Object.freeze` for immutability.
+
+This means your source code can use any ES Module export style, and the browser will always see a clean, frozen global object.
 
 ---
 
